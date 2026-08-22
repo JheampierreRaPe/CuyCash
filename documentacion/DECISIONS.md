@@ -141,6 +141,22 @@ Estado posible de cada decisión: `Confirmada` · `Abierta / pendiente` · `Reem
 
 ---
 
+## ADR-011 — Ubicación de la infraestructura compartida
+
+**Estado:** Confirmada
+
+**Decisión:** El `docker-compose.yml` global (y su configuración: `.env.example`, scripts de inicialización de PostgreSQL) vive en **este repo (`cuy-cash`), carpeta `/infra`**, junto con la documentación transversal. No se crea un repo `bo-infra` separado.
+
+**Alternativas consideradas:**
+- Repo `bo-infra` separado, solo con infraestructura — descartado por simplicidad: para un equipo académico, tener un punto único de entrada (clonar `cuy-cash` → leer docs → `docker compose up`) pesa más que la separación limpia de concerns.
+- Compose dentro del repo de un microservicio — descartada rotundamente: acoplaría la orquestación del ecosistema completo a un solo servicio.
+
+**Justificación:** Con multi-repo (ADR-006), alguien nuevo al proyecto necesita un lugar obvio desde donde entenderlo y levantarlo. `cuy-cash` ya concentra los documentos transversales; agregar `/infra` lo convierte en la puerta de entrada oficial sin crear un repo más que mantener.
+
+**Consecuencia:** Este repo queda definido como "solo documentación + infraestructura, cero código de negocio". Los servicios se clonan como repos hermanos en el workspace local; el compose referencia sus rutas relativas (`../../<servicio>`).
+
+---
+
 ## Historial de reemplazos
 
 *(Vacío por ahora — se completará cuando alguna decisión de arriba sea reemplazada por una nueva.)*

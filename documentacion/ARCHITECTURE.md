@@ -8,7 +8,7 @@
 
 | # | Servicio | Repo | Puerto (local) | Base de datos | Épicas / HU que cubre |
 |---|---|---|---|---|---|
-| 0 | `face-recognition-service` | `bo-face-recognition` *(ya existe)* | 8001 | propia (no definida aquí) | Soporte de HU01 |
+| 0 | `face-recognition-service` | `bo-face-recognition` *(ya existe)* | 8000 | sin BD (stateless) | Soporte de HU01 |
 | 1 | `identity-service` | `bo-identity-service` | 8002 | `identity_db` | HU01, HU02, HU03, HU04 |
 | 2 | `accounts-service` | `bo-accounts-service` | 8003 | `accounts_db` | HU05, HU24 |
 | 3 | `transfers-service` | `bo-transfers-service` | 8004 | `transfers_db` | HU06, HU07, HU08 |
@@ -21,7 +21,7 @@
 
 Todos los repos de servicios nuevos usan el prefijo `bo-` (Banca Online) por convención. Cada repo incluye su propio `Dockerfile` + `SERVICE.md`.
 
-Infraestructura compartida (repo `bo-infra` o carpeta `/infra` según decida el equipo):
+Infraestructura compartida (repo `cuy-cash`, carpeta `/infra` — ver ADR-011):
 - `docker-compose.yml` — levanta todos los servicios + PostgreSQL + RabbitMQ para desarrollo local/staging.
 - Definición de la red interna de Docker para que los servicios se resuelvan por nombre (`http://accounts-service:8003`, etc.).
 
@@ -103,9 +103,11 @@ No se maneja ambiente de "producción" real — el ambiente de staging compartid
 
 ### 6.1 Registro de cliente (HU01)
 ```
-Cliente → identity-service: POST /auth/register (datos + foto DNI + video/foto liveness)
-identity-service → face-recognition-service: POST /verify (foto DNI + liveness)
-face-recognition-service → identity-service: resultado (match: true/false, confianza)
+Cliente → identity-service: POST /auth/register (datos + foto DNI + secuencia de frames de liveness en base64)
+identity-service → face-recognition-service: POST /api/v1/identity/verify-full
+            (multipart: document_image + liveness_frames; header X-API-Key — ver API_CONTRACTS.md §2)
+face-recognition-service → identity-service: resultado (overall_result: bool + detalle por check:
+            documento, liveness, consistencia, match biométrico)
 identity-service → accounts-service: POST /internal/accounts (crear cuenta inicial del nuevo cliente)
 identity-service → Cliente: perfil creado + token de sesión
 ```

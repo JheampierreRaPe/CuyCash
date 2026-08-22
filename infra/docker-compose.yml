@@ -1,0 +1,76 @@
+services:
+  # ---------- Servicios de negocio ----------
+  face-recognition-service:
+    build:
+      context: "../../microservicio reconocimiento facial/facial-kyc-service"
+    container_name: face-recognition-service
+    ports:
+      - "8000:8000"
+    environment:
+      - API_KEY=${KYC_API_KEY:-changeme-super-secret-key}
+      - FACE_MATCH_THRESHOLD=${FACE_MATCH_THRESHOLD:-0.68}
+      - BLUR_LAPLACIAN_THRESHOLD=${BLUR_LAPLACIAN_THRESHOLD:-80.0}
+    volumes:
+      # Cachea los pesos de los modelos entre reinicios/rebuilds
+      - deepface_models:/app/.deepface
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://localhost:8000/health')\" || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    restart: unless-stopped
+    networks:
+      - cuycash-net
+
+  # ---------- Infraestructura compartida ----------
+  postgres:
+    image: postgres:16-alpine
+    container_name: cuycash-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-cuycash}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-cambiar_esto}
+      - POSTGRES_DB=cuycash
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      # Crea las bases de datos de cada microservicio en el primer arranque (volumen vacío)
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cuycash} -d cuycash"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - cuycash-net
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: cuycash-rabbitmq
+    ports:
+      - "5672:5672"    # AMQP (conexión de los servicios)
+      - "15672:15672"  # Management UI -> http://localhost:15672
+    environment:
+      - RABBITMQ_DEFAULT_USER=${RABBITMQ_USER:-cuycash}
+      - RABBITMQ_DEFAULT_PASS=${RABBITMQ_PASSWORD:-cambiar_esto}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - cuycash-net
+
+volumes:
+  deepface_models:
+  pg_data:
+  rabbitmq_data:
+
+networks:
+  cuycash-net:
+    name: cuycash-net

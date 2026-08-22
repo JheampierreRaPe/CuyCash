@@ -91,3 +91,10 @@ Estas reglas aplican a **todos** los microservicios y deben respetarse sin excep
 8. **Las claves y secretos (API keys internas, credenciales de base de datos) nunca se hardcodean.** Se gestionan por variables de entorno (`.env`, no versionado).
 9. **Toda decisión de arquitectura relevante se documenta en `DECISIONS.md`** antes de implementarse, no después.
 10. **Cada microservicio debe tener su propio `SERVICE.md`** con el detalle de su API interna, modelo de datos y lógica de negocio — este documento (`PROJECT_CONTEXT.md`) no reemplaza esa documentación puntual.
+11. **Todo microservicio creado debe registrarse en el `docker-compose.yml` global** (`infra/docker-compose.yml` de este repo) antes de darse por terminado. Un microservicio que no figura en el compose no existe para el ecosistema. El registro mínimo obligatorio:
+    - Servicio con su contexto de build o imagen.
+    - Puerto del inventario definido en `ARCHITECTURE.md`.
+    - Variables de entorno agregadas también a `infra/.env.example` (sin valores reales).
+    - Conectado a la red `cuycash-net`.
+    - Healthcheck (`GET /health` como mínimo).
+    - Nombre de contenedor consistente con el nombre del servicio en `ARCHITECTURE.md`.

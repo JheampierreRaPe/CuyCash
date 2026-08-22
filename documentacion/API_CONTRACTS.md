@@ -23,13 +23,27 @@
 
 ---
 
-## 2. `face-recognition-service` (puerto 8001 — ya existente)
+## 2. `face-recognition-service` (puerto 8000 — ya existente)
+
+> ⚠️ Este servicio fue construido antes de definir las convenciones del proyecto y se integra **tal cual** (ADR-002). Desviaciones conocidas respecto al resto de servicios:
+> - Usa el **puerto 8000**.
+> - Autentica con header **`X-API-Key`** (no `X-Internal-Api-Key`).
+> - Sus errores usan el formato por defecto de FastAPI (`{ "detail": "texto" }`), no el formato estándar de errores del proyecto.
+
+Todos los endpoints requieren header `X-API-Key`.
 
 | Endpoint | Método | Recibe | Devuelve |
 |---|---|---|---|
-| `/verify` | POST | `{ foto_dni, evidencia_liveness }` | `200 { match: bool, confianza: float, datos_extraidos_dni: {...} }` *(la extracción OCR de DNI está pendiente de completarse en este servicio)* *(Aclaración: el OCR no es una necesidad actual ni parte del MVP; se considera únicamente como posible mejora futura.)* |
+| `/health` | GET | — | `200 { status: "ok", service: "KYC Facial Recognition Microservice" }` |
+| `/api/v1/document/validate` | POST | `multipart/form-data`, campo `file` (imagen del documento) | `200 { is_valid: bool, issues: [string], checks: { resolution, blur_score, brightness_score, face_detected } }` |
+| `/api/v1/liveness/verify` | POST | JSON `{ frames_base64: [string] }` (~10-20 frames capturados en 2-3 s pidiendo parpadear) | `200 { is_live: bool, reason: string, blinks_detected: int, frames_analyzed: int, ear_series: [float\|null] }` |
+| `/api/v1/identity/verify` | POST | `multipart/form-data`: campos `document_image` y `selfie_image` | `200 { is_match: bool, distance: float, threshold: float, confidence: float, model: string }` |
+| `/api/v1/identity/verify-full` *(endpoint recomendado para HU01)* | POST | `multipart/form-data`: campo `document_image` (archivo) + campo `liveness_frames` (string JSON con array de frames base64) | `200 { document_validation, liveness, identity_consistency, face_match, overall_result: bool, overall_reason: string }` |
 
-> Contrato exacto sujeto a lo que ya expone el servicio real — actualizar esta sección con el equipo que lo construyó, en su propio `SERVICE.md`.
+Notas:
+- El registro (HU01) debe usar `/api/v1/identity/verify-full`: la selfie para el match biométrico **se extrae automáticamente del mejor frame de la secuencia de liveness** (no se recibe selfie separada), garantizando que quien hizo el liveness es la misma persona comparada contra el documento.
+- `overall_result` es `true` solo si pasan los cuatro checks: documento válido, liveness superado, consistencia de identidad en la secuencia y match biométrico.
+- Sin OCR de DNI ni validación contra RENIEC (el OCR no es parte del MVP; posible mejora futura).
 
 ---
 
